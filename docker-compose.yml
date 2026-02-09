@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: cinevortex-db
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: cinevortex
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - cinevortex-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ms-users:
+    build: ./ms-users-cinevortex
+    container_name: cinevortex-users
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/cinevortex
+      SPRING_R2DBC_USERNAME: postgres
+      SPRING_R2DBC_PASSWORD: admin
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/cinevortex
+      SPRING_FLYWAY_USER: postgres
+      SPRING_FLYWAY_PASSWORD: admin
+    networks:
+      - cinevortex-network
+
+  ms-core:
+    build: ./ms-core-cinevortex
+    container_name: cinevortex-core
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/cinevortex
+      SPRING_R2DBC_USERNAME: postgres
+      SPRING_R2DBC_PASSWORD: admin
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/cinevortex
+      SPRING_FLYWAY_USER: postgres
+      SPRING_FLYWAY_PASSWORD: admin
+      AWS_S3_BUCKET_NAME: cinevortex-movies-images
+      AWS_S3_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+    networks:
+      - cinevortex-network
+
+volumes:
+  postgres_data:
+
+networks:
+  cinevortex-network:
+    driver: bridge
